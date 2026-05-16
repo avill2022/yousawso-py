@@ -45,6 +45,13 @@
             exec ${pythonEnv}/bin/python $out/share/mp3-autorun/scanner.py "\$@"
             EOF
             chmod +x $out/bin/mp3-scanner
+
+            # Create a wrapper for the videoplayer tool
+            cat > $out/bin/yousawso-videoplayer <<EOF
+            #!/bin/sh
+            exec ${pythonEnv}/bin/python $out/share/mp3-autorun/videoplayer.py "\$@"
+            EOF
+            chmod +x $out/bin/yousawso-videoplayer
           '';
         };
       in {
@@ -64,6 +71,10 @@
           scanner = {
             type = "app";
             program = "${mp3AutorunPkg}/bin/mp3-scanner";
+          };
+          videoplayer = {
+            type = "app";
+            program = "${mp3AutorunPkg}/bin/yousawso-videoplayer";
           };
         };
 
