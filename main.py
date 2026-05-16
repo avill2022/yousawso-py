@@ -34,8 +34,13 @@ def main():
     scanner = VideoScanner(directory_to_scan)
     
     # Load the files ONE time and keep them in memory
-    print("Scanning for video files (this may take a moment)...")
-    scanner.scan(recursive=True)
+    json_path = os.path.join(directory_to_scan, "movies.bd.json")
+    if scanner.load_from_json(json_path):
+        print("Loaded video files from cache (movies.bd.json).")
+    else:
+        print("Scanning for video files (this may take a moment)...")
+        scanner.scan(recursive=True)
+        scanner.save_to_json(json_path)
     
     stats = scanner.get_statistics()
     print(f"Scan complete! Found {stats['supported_files_found']} supported video files.")

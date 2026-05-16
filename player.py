@@ -199,7 +199,12 @@ class ModernVideoPlayer:
         
     def load_root_directory(self, directory_path):
         self.scanner = VideoScanner(directory_path)
-        self.scanner.scan(recursive=True)
+        
+        json_path = os.path.join(directory_path, "movies.bd.json")
+        if not self.scanner.load_from_json(json_path):
+            self.scanner.scan(recursive=True)
+            self.scanner.save_to_json(json_path)
+            
         self.video_folders = self.scanner.get_folders_with_music()
         
         self.list_folders.delete(0, tk.END)

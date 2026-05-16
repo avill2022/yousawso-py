@@ -7,7 +7,7 @@ import json
 class Video:
     """Class representing a video file with its metadata tags"""
     
-    def __init__(self, file_path: str):
+    def __init__(self, file_path: str, load_tags: bool = True):
         self.src = file_path
         self.file_name = os.path.basename(file_path)
         self.file_extension = os.path.splitext(file_path)[1].lower()
@@ -36,7 +36,8 @@ class Video:
         self.raw_tags = {}
         
         # Load tags
-        self._load_tags()
+        if load_tags:
+            self._load_tags()
     
     def _load_tags(self):
         """Load tags using tinytag"""
@@ -63,6 +64,29 @@ class Video:
                 
         except Exception as e:
             print(f"Error loading tags for {self.src}: {e}")
+            
+    @classmethod
+    def from_dict(cls, data: dict) -> 'Video':
+        """Create a Video object from a dictionary"""
+        video = cls(data['src'], load_tags=False)
+        video.file_name = data.get('file_name', video.file_name)
+        video.file_extension = data.get('file_extension', video.file_extension)
+        video.file_size = data.get('file_size', video.file_size)
+        video.title = data.get('title')
+        video.artist = data.get('artist')
+        video.album = data.get('album')
+        video.genre = data.get('genre')
+        video.year = data.get('year')
+        video.track_number = data.get('track_number')
+        video.duration = data.get('duration')
+        video.bitrate = data.get('bitrate')
+        video.sample_rate = data.get('sample_rate')
+        video.composer = data.get('composer')
+        video.comment = data.get('comment')
+        video.album_artist = data.get('album_artist')
+        video.disc_number = data.get('disc_number')
+        video.lyrics = data.get('lyrics')
+        return video
     
     def to_dict(self) -> Dict:
         """Convert Video object to dictionary"""
@@ -128,6 +152,10 @@ class VideoScanner:
         
         for file_path in self.root_directory.glob(pattern):
             if file_path.is_file():
+                # Omit any file that is within a folder named 'series' (case-insensitive)
+                if 'series' in [part.lower() for part in file_path.parts]:
+                    continue
+                    
                 self.scan_stats['total_files_scanned'] += 1
                 
                 if file_path.suffix.lower() in extensions:
@@ -145,6 +173,22 @@ class VideoScanner:
                 self.scan_stats['directories_scanned'] += 1
         
         return self.video_files
+        
+    def load_from_json(self, input_file: str) -> bool:
+        """Load scan results from JSON file"""
+        if not os.path.exists(input_file):
+            return False
+            
+        try:
+            with open(input_file, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                
+            self.scan_stats = data.get('statistics', self.scan_stats)
+            self.video_files = [Video.from_dict(v_dict) for v_dict in data.get('video_files', [])]
+            return True
+        except Exception as e:
+            print(f"Error loading {input_file}: {e}")
+            return False
     
     def get_statistics(self) -> Dict:
         """Get scanning statistics"""
@@ -187,7 +231,7 @@ class VideoScanner:
         return sorted(list(genres))
     
     def get_folders_with_music(self) -> List[str]:
-        """Get a list of all folders that contain at least one video file, including parent folders"""
+        """Get a list of all folders that contain at least 5 video files, including parent folders"""
         folders = set()
         
         # Normalize the root directory
@@ -212,7 +256,13 @@ class VideoScanner:
                 if not current:
                     current = "."
                     
-        return sorted(list(folders))
+        # Filter folders to only include those with at least 5 videos
+        valid_folders = []
+        for folder in folders:
+            if len(self.get_songs_by_folder(folder)) >= 5:
+                valid_folders.append(folder)
+                
+        return sorted(valid_folders)
     
     def get_songs_by_folder(self, folder_path: str) -> List[Video]:
         """Get all videos in the specified folder and its subfolders"""
